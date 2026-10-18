@@ -1,0 +1,31 @@
+SPC
+0200
+1
+CH9300762011623852957
+S
+Acme AG
+Musterstrasse
+1
+8000
+Zürich
+CH
+
+
+
+
+
+
+
+123.45
+CHF
+S
+Erika Mustermann
+Musterweg
+12
+8000
+Zürich
+CH
+QRR
+000000001234567890123456785
+Test invoice 2026-001
+EPD
