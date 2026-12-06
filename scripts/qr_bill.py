@@ -37,6 +37,11 @@ except ImportError as e:
           f"Install with: {os.path.join(WF, '.venv', 'Scripts', 'python.exe')} -m pip install -r requirements.txt")
     sys.exit(3)
 
+try:  # optional, pinned in requirements.txt; cv2's decoder gives up on blurry photos
+    import zxingcpp
+except ImportError:
+    zxingcpp = None
+
 try:
     sys.stdout.reconfigure(encoding="utf-8", errors="replace")
 except Exception:
@@ -74,6 +79,24 @@ def _decode_at(bgr, f):
     return None
 
 
+def _zxing_at(bgr, f):
+    """zxing-cpp read at one scale; returns SPC text or None."""
+    if zxingcpp is None:
+        return None
+    if f == 1.0:
+        im = bgr
+    else:
+        interp = cv2.INTER_AREA if f < 1 else cv2.INTER_LINEAR
+        im = cv2.resize(bgr, None, fx=f, fy=f, interpolation=interp)
+    try:
+        for r in zxingcpp.read_barcodes(im):
+            if r.text and r.text.startswith("SPC"):
+                return r.text
+    except Exception:
+        return None
+    return None
+
+
 def decode_payload(path):
     """Multi-scale/variant QR detection. Returns (payload, note)."""
     bgr = cv2.imread(path)
@@ -83,6 +106,12 @@ def decode_payload(path):
         txt = _decode_at(bgr, f)
         if txt and txt.startswith("SPC"):
             return txt, f"scale x{f}"
+    # cv2.QRCodeDetector fails on blurry/perspective phone photos where
+    # real scanner stacks (ZXing) still read the code; sweep zxing-cpp next.
+    for f in (1.0, 0.5, 0.75, 0.3):
+        txt = _zxing_at(bgr, f)
+        if txt:
+            return txt, f"zxing x{f}"
     return None, "no QR-bill payload found"
 
 

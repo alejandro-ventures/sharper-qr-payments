@@ -18,8 +18,8 @@ Swiss QR-bills in, verified payment QRs out. These are **payments**: the QA gate
 mandatory, never advisory.
 
 ## Environment
-Own venv at `.venv/` (gitignored), deps pinned in `requirements.txt
-(opencv-python, pillow, qrcode, python-stdnum)`.
+Own venv at `.venv/` (gitignored), deps pinned in `requirements.txt`
+(opencv-python, pillow, qrcode, python-stdnum, zxing-cpp)`.
 
 ## Run
 ```
@@ -47,5 +47,5 @@ Own venv at `.venv/` (gitignored), deps pinned in `requirements.txt
 with `--full`: `_cross.png`, `PaymentPart_*_{png,pdf}`.
 
 ## Logging
-Each run appends a line to `output/run-log.csv`
-(timestamp, input file, result, QA score) - keep it, it is the audit trail for payments.
+Each run appends to `output/run-log.csv`. Log tokens per house convention afterwards:
+`python _core/token-tracker/tracker.py log --workflow sharper-qr-payments --action <action> --source local`.

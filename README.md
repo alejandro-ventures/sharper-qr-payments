@@ -16,7 +16,8 @@ when everything passes.
 ## How it works
 
 1. **Extract** - multi-scale, multi-variant OpenCV detection locates the QR and reads the
-   `SPC/0200...` payload deterministically. The payload is kept verbatim.
+   `SPC/0200...` payload deterministically, with a zxing-cpp fallback sweep for blurry
+   or skewed phone photos OpenCV's decoder cannot read. The payload is kept verbatim.
 2. **Validate** - structure (SPC header, version), IBAN mod-97 checksum and the QR
    reference check digit via [`python-stdnum`](https://github.com/arthurdejong/python-stdnum)
    (the reference implementations), plus amount/currency format and creditor presence.
@@ -102,6 +103,9 @@ folder as a skill in agents that support them.
   embedded code matters as much as its resolution. Extraction sweeps scales and image
   variants, and verification requires stable, identical decodes rather than one lucky
   read. The payment-part check sweeps the crop padding for the same reason.
+- OpenCV's detector also gives up entirely on soft, blurry or slightly warped phone
+  photos. Extraction therefore falls back to zxing-cpp (ZXing) when the OpenCV sweep
+  comes up empty; verification/round-trip stays on OpenCV only.
 - Payloads are re-encoded as-is, line endings included, so the round-trip comparison is
   exact instead of normalized.
 - The payment part is drawn with PIL at 300 dpi; its QR uses an integer number of pixels
