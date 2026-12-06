@@ -37,9 +37,9 @@ except ImportError as e:
           f"Install with: {os.path.join(WF, '.venv', 'Scripts', 'python.exe')} -m pip install -r requirements.txt")
     sys.exit(3)
 
-try:  # optional, pinned in requirements.txt; cv2's decoder gives up on blurry photos
+try:  # pinned in requirements.txt; missing/broken install degrades to cv2-only (noted on failure)
     import zxingcpp
-except ImportError:
+except Exception:
     zxingcpp = None
 
 try:
@@ -80,21 +80,21 @@ def _decode_at(bgr, f):
 
 
 def _zxing_at(bgr, f):
-    """zxing-cpp read at one scale; returns SPC text or None."""
+    """zxing-cpp QR read at one scale; returns (SPC text or None, error or None)."""
     if zxingcpp is None:
-        return None
+        return None, None
     if f == 1.0:
         im = bgr
     else:
         interp = cv2.INTER_AREA if f < 1 else cv2.INTER_LINEAR
         im = cv2.resize(bgr, None, fx=f, fy=f, interpolation=interp)
     try:
-        for r in zxingcpp.read_barcodes(im):
+        for r in zxingcpp.read_barcodes(im, formats=zxingcpp.BarcodeFormat.QRCode):
             if r.text and r.text.startswith("SPC"):
-                return r.text
-    except Exception:
-        return None
-    return None
+                return r.text, None
+    except Exception as e:  # never crash a payment run; the error is surfaced in the failure note
+        return None, str(e)
+    return None, None
 
 
 def decode_payload(path):
@@ -108,10 +108,16 @@ def decode_payload(path):
             return txt, f"scale x{f}"
     # cv2.QRCodeDetector fails on blurry/perspective phone photos where
     # real scanner stacks (ZXing) still read the code; sweep zxing-cpp next.
-    for f in (1.0, 0.5, 0.75, 0.3):
-        txt = _zxing_at(bgr, f)
-        if txt:
+    if zxingcpp is None:  # stale venv: say so instead of failing silently
+        return None, "no QR-bill payload found (zxing fallback unavailable)"
+    zx_err = None
+    for f in (1.0, 0.75, 0.5, 0.3):
+        txt, err = _zxing_at(bgr, f)
+        zx_err = zx_err or err
+        if txt and txt.startswith("SPC"):
             return txt, f"zxing x{f}"
+    if zx_err:
+        return None, f"no QR-bill payload found (zxing error: {zx_err})"
     return None, "no QR-bill payload found"
 
 
@@ -328,6 +334,7 @@ def process(path, outdir, full, lang):
     if raw is None:
         print(f"[QA] FAIL extract: {note}")
         return 2, None
+    print(f"[extract] {note}")  # provenance: which decoder/scale read the payload
 
     lines = [l.strip() for l in norm(raw).split("\n")]
     st = struct(lines)
@@ -409,7 +416,7 @@ def process(path, outdir, full, lang):
     print(f"RESULT {'PASS' if status == 0 else 'FAIL'} {os.path.basename(path)} -> "
           f"{os.path.basename(plain_path)} | {key} {ccy} {amt} | qa {sum(checks)}/{len(checks)}")
     return status, dict(path=plain_path, key=key, amount=amt, currency=ccy,
-                        checks=f"{sum(checks)}/{len(checks)}")
+                        checks=f"{sum(checks)}/{len(checks)}", via=note)
 
 
 def main():
@@ -456,7 +463,7 @@ def main():
             w.writerow([datetime.now().isoformat(timespec="seconds"), "sharper-qr-payments",
                         os.path.basename(f),
                         {0: "PASS", 1: "QA-FAIL", 2: "NO-QR"}.get(s, "ERR"),
-                        f"{info['key']} {info['currency']} {info['amount']} qa {info['checks']}"
+                        f"{info['key']} {info['currency']} {info['amount']} qa {info['checks']} via {info['via']}"
                         if info else "-"])
     return worst
 

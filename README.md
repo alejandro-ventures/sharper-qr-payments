@@ -105,7 +105,9 @@ folder as a skill in agents that support them.
   read. The payment-part check sweeps the crop padding for the same reason.
 - OpenCV's detector also gives up entirely on soft, blurry or slightly warped phone
   photos. Extraction therefore falls back to zxing-cpp (ZXing) when the OpenCV sweep
-  comes up empty; verification/round-trip stays on OpenCV only.
+  comes up empty; verification/round-trip stays on OpenCV only. A missing or broken
+  zxing-cpp install degrades extraction to OpenCV-only and is called out in the
+  failure note; the run log records which decoder read the payload.
 - Payloads are re-encoded as-is, line endings included, so the round-trip comparison is
   exact instead of normalized.
 - The payment part is drawn with PIL at 300 dpi; its QR uses an integer number of pixels
